@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --hall-bg-1: #0d0d0f;
+    --hall-bg-2: #1a1a1d;
+    --board-bg: #131315;
+    --board-frame: #050506;
+    --tile-bg: #232326;
+    --tile-bg-shadow: #0a0a0b;
+    --tile-line: #050506;
+    --amber: #f4b942;
+    --amber-dim: #a5791f;
+    --muted: #8a8a8f;
+    --paper: #efe9df;
+    --good: #6fcf97;
+    --departed: #55555a;
+  }
+
+  *{ box-sizing: border-box; }
+  html, body{ margin: 0; min-height: 100vh; }
+
+  body{
+    background: radial-gradient(ellipse at 50% -10%, var(--hall-bg-2), var(--hall-bg-1) 60%);
+    color: var(--paper);
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 80px;
+  }
+
+  .hall{ width: 100%; max-width: 820px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+
+  .eyebrow{
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .eyebrow .left{ display:flex; align-items:center; gap:10px; }
+  .eyebrow .dot{ width: 6px; height: 6px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px 1px var(--amber); }
+
+  .board{
+    background: var(--board-bg);
+    border: 1px solid #000;
+    border-radius: 6px;
+    padding: 22px 24px;
+    box-shadow: 0 0 0 6px var(--board-frame), 0 0 0 7px #000, 0 24px 60px -20px rgba(0,0,0,0.8), inset 0 0 40px rgba(0,0,0,0.5);
+    width: 100%;
+  }
+
+  .board-label{ font-size: 10px; letter-spacing: 0.25em; color: var(--muted); text-transform: uppercase; margin-bottom: 14px; }
+
+  #mottoTiles{ display:flex; flex-wrap:wrap; justify-content:center; gap:5px; min-height: 60px; align-content:center; }
+
+  .tile{
+    position: relative;
+    width: clamp(18px, 5vw, 30px);
+    height: clamp(26px, 6.6vw, 40px);
+    background: linear-gradient(to bottom, var(--tile-bg) 0%, var(--tile-bg) 49%, var(--tile-bg-shadow) 51%, var(--tile-bg-shadow) 100%);
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Archivo Black', sans-serif;
+    font-size: clamp(12px, 3vw, 19px);
+    color: var(--amber);
+    text-shadow: 0 0 6px rgba(244, 185, 66, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    overflow: hidden;
+    transition: transform 0.09s linear;
+  }
+  .tile::after{ content:""; position:absolute; left:0; right:0; top:50%; height:1px; background: var(--tile-line); transform: translateY(-0.5px); }
+  .tile.flipping{ transform: rotateX(55deg); }
+  .tile.blank{ background: transparent; box-shadow: none; }
+
+  .stat-row{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  .stat-row:first-of-type{ border-top: none; }
+  .stat-label{ width: 90px; flex-shrink: 0; font-size: 11px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; }
+  .stat-tiles{ display:flex; flex-wrap:wrap; gap:4px; flex: 1; min-height: 34px; align-items:center; }
+  .stat-tiles .tile{ width: clamp(16px, 4.2vw, 24px); height: clamp(22px, 5.6vw, 32px); font-size: clamp(11px, 2.6vw, 15px); }
+  .stat-tag{ font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); white-space: nowrap; }
+
+  .schedule-row{
+    display: flex; align-items: center; gap: 14px; padding: 9px 0;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+  }
+  .schedule-row:first-of-type{ border-top: none; }
+  .schedule-time{ width: 56px; color: var(--amber); flex-shrink: 0; }
+  .schedule-title{ flex: 1; color: var(--paper); }
+  .schedule-status{ font-size: 10px; letter-spacing: 0.1em; padding: 3px 8px; border-radius: 3px; white-space: nowrap; }
+  .schedule-status.boarding{ background: rgba(244,185,66,0.15); color: var(--amber); }
+  .schedule-status.ontime{ background: rgba(111,207,151,0.12); color: var(--good); }
+  .schedule-status.departed{ background: rgba(255,255,255,0.04); color: var(--departed); }
+  .schedule-empty{ color: var(--muted); font-size: 13px; font-style: italic; }
+
+  .status{ margin-top: 4px; font-size: 11px; color: var(--muted); text-align: center; letter-spacing: 0.04em; }
+  .status .live{ color: var(--amber-dim); }
+
+  #adminBtn{
+    appearance: none; border: none; cursor: pointer;
+    background: var(--tile-bg); color: var(--muted);
+    width: 40px; height: 40px; border-radius: 50%;
+    font-size: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  #adminBtn:hover{ color: var(--amber); }
+
+  .overlay{
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 10;
+  }
+  .overlay.hidden{ display: none; }
+  .panel{
+    background: var(--board-bg); border-radius: 8px; padding: 26px;
+    width: 100%; max-width: 460px; max-height: 86vh; overflow-y: auto;
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,0.9);
+  }
+  .panel h2{ font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); margin: 0 0 16px; }
+  .panel label{ display:block; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin: 14px 0 5px; }
+  .panel input, .panel textarea{
+    width: 100%; background: var(--tile-bg); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--paper); padding: 9px 10px; border-radius: 4px; font-family: 'Inter', sans-serif; font-size: 13px;
+  }
+  .panel .field-row{ display:flex; gap: 8px; }
+  .panel .field-row > *{ flex: 1; }
+  .panel button.action{
+    margin-top: 12px; appearance: none; border: none; cursor: pointer;
+    background: var(--amber); color: #171208; font-weight: 600; font-size: 12px;
+    letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 16px; border-radius: 4px;
+  }
+  .panel button.small{
+    background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,0.1);
+    font-size: 11px; padding: 5px 9px; border-radius: 4px; cursor: pointer;
+  }
+  .panel button.small:hover{ color: var(--paper); }
+  .panel .section{ border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px; margin-top: 16px; }
+  .panel .schedule-edit-row{ display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .panel .schedule-edit-row input[type="time"]{ width: 100px; flex: none; }
+  .panel .motto-item{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.05); }
+  .panel .motto-item:first-of-type{ border-top:none; }
+  .close-btn{ float: right; background:none; border:none; color: var(--muted); font-size: 18px; cursor: pointer; }
+  .save-note{ font-size: 11px; color: var(--good); margin-top: 8px; min-height: 14px; }
+
+  footer{ font-size: 10px; color: #4c4c50; letter-spacing: 0.08em; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="hall">
+  <div class="eyebrow">
+    <div class="left"><span class="dot"></span> Personal Departures</div>
+    <span id="clock">--:--</span>
+  </div>
+
+  <div class="board">
+    <div class="board-label">MOTTO-01 &middot; Now Showing</div>
+    <div id="mottoTiles"></div>
+  </div>
+
+  <div class="board">
+    <div class="board-label">Status Board</div>
+    <div class="stat-row">
+      <div class="stat-label">Mood</div>
+      <div class="stat-tiles" id="moodTiles"></div>
+      <div class="stat-tag" id="moodTag">&mdash;</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label">GPA</div>
+      <div class="stat-tiles" id="gpaTiles"></div>
+      <div class="stat-tag" id="gpaTag">&mdash;</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label">CR Trophies</div>
+      <div class="stat-tiles" id="crTiles"></div>
+      <div class="stat-tag" id="crTag">&mdash;</div>
+    </div>
+  </div>
+
+  <div class="board">
+    <div class="board-label">Today's Departures</div>
+    <div id="scheduleList"></div>
+  </div>
+
+  <div class="status" id="status">connecting&hellip;</div>
+
+  <button id="adminBtn" title="Edit">&#9881;</button>
+  <footer>Public view &middot; edits require the admin key</footer>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="panel">
+    <button class="close-btn" id="closeOverlay">&times;</button>
+
+    <div id="loginView">
+      <h2>Admin Login</h2>
+      <label for="adminKeyInput">Admin key</label>
+      <input type="password" id="adminKeyInput" placeholder="Enter admin key">
+      <button class="action" id="loginBtn">Unlock</button>
+      <div class="save-note" id="loginNote"></div>
+    </div>
+
+    <div id="editView" style="display:none;">
+      <h2>Edit Dashboard</h2>
+
+      <div class="section">
+        <label>Mood emoji / label / note</label>
+        <div class="field-row">
+          <input id="moodEmoji" placeholder="🙂" maxlength="4">
+          <input id="moodLabel" placeholder="Focused">
+        </div>
+        <input id="moodNote" placeholder="Short note" style="margin-top:8px;">
+        <button class="action" id="saveMood">Save mood</button>
+      </div>
+
+      <div class="section">
+        <label>GPA</label>
+        <div class="field-row">
+          <input id="gpaValue" type="number" step="0.01" min="0" placeholder="3.80">
+          <input id="gpaScale" type="number" step="0.1" min="1" placeholder="4.0">
+        </div>
+        <button class="action" id="saveGpa">Save GPA</button>
+      </div>
+
+      <div class="section">
+        <label>Clash Royale player tag</label>
+        <input id="crTag" placeholder="#ABC123">
+        <button class="action" id="saveCr">Save tag</button>
+      </div>
+
+      <div class="section">
+        <label>Today's schedule</label>
+        <div id="scheduleEdit"></div>
+        <button class="small" id="addScheduleRow" style="margin-top:6px;">+ Add row</button>
+        <button class="action" id="saveSchedule">Save schedule</button>
+      </div>
+
+      <div class="section">
+        <label>Mottos</label>
+        <div id="mottoEdit"></div>
+        <div class="field-row" style="margin-top:8px;">
+          <input id="newMottoText" placeholder="New motto">
+          <button class="small" id="addMotto">Add</button>
+        </div>
+      </div>
+
+      <div class="save-note" id="editNote"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Point this at your deployed dashboard API.
+  const API_URL = 'https://life-dashboard-api-zeip.onrender.com';
+
+  const DEMO_DATA = {
+    mottos: [
+      { id: 1, text: "Done is better than perfect." },
+      { id: 2, text: "Stay curious." }
+    ],
+    mood: { emoji: "🙂", label: "Demo mode", note: "API not reachable" },
+    gpa: { value: 3.8, scale: 4.0 },
+    clashRoyale: { playerTag: "", trophies: 5214, lastUpdated: new Date().toISOString() },
+    schedule: [
+      { id: 1, time: "09:00", title: "Example lecture" },
+      { id: 2, time: "13:00", title: "Example study block" },
+      { id: 3, time: "18:00", title: "Example gym session" }
+    ]
+  };
+
+  const CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'!?-/:";
+  let adminKey = null;
+  let lastData = null;
+
+  const clockEl = document.getElementById('clock');
+  function tickClock(){
+    const now = new Date();
+    clockEl.textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  }
+  tickClock();
+  setInterval(tickClock, 1000 * 15);
+
+  function flipTileTo(tile, finalChar, delay){
+    if(finalChar === ' '){ tile.textContent = ''; return; }
+    const ticks = 6 + Math.floor(Math.random() * 4);
+    let i = 0;
+    setTimeout(() => {
+      const interval = setInterval(() => {
+        tile.classList.add('flipping');
+        setTimeout(() => tile.classList.remove('flipping'), 80);
+        if(i >= ticks){ tile.textContent = finalChar; clearInterval(interval); }
+        else{ tile.textContent = CHARSET[Math.floor(Math.random() * CHARSET.length)]; }
+        i++;
+      }, 60);
+    }, delay);
+  }
+
+  function renderFlipRow(containerEl, text){
+    containerEl.innerHTML = '';
+    const chars = String(text).toUpperCase().split('');
+    chars.forEach((ch, idx) => {
+      const tile = document.createElement('div');
+      tile.className = ch === ' ' ? 'tile blank' : 'tile';
+      tile.textContent = '';
+      containerEl.appendChild(tile);
+      flipTileTo(tile, ch, idx * 30);
+    });
+  }
+
+  function computeScheduleStatus(items){
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const withMinutes = items.map(it => {
+      const [h, m] = it.time.split(':').map(Number);
+      return { ...it, mins: h * 60 + m };
+    });
+    let boardingIdx = withMinutes.findIndex(it => it.mins >= nowMinutes);
+    return withMinutes.map((it, idx) => {
+      let status = 'ontime';
+      if (boardingIdx === -1 || idx < boardingIdx) status = 'departed';
+      else if (idx === boardingIdx) status = 'boarding';
+      return { ...it, status };
+    });
+  }
+
+  function renderSchedule(schedule){
+    const el = document.getElementById('scheduleList');
+    el.innerHTML = '';
+    if (!schedule || schedule.length === 0){
+      el.innerHTML = '<div class="schedule-empty">Nothing on the board today.</div>';
+      return;
+    }
+    const withStatus = computeScheduleStatus(schedule);
+    withStatus.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'schedule-row';
+      const label = item.status === 'boarding' ? 'BOARDING' : item.status === 'departed' ? 'DEPARTED' : 'ON TIME';
+      row.innerHTML = `
+        <div class="schedule-time">${item.time}</div>
+        <div class="schedule-title">${item.title}</div>
+        <div class="schedule-status ${item.status}">${label}</div>
+      `;
+      el.appendChild(row);
+    });
+  }
+
+  async function fetchDashboard(){
+    try{
+      const res = await fetch(`${API_URL}/api/dashboard`, { cache: 'no-store' });
+      if(!res.ok) throw new Error('bad response');
+      const data = await res.json();
+      return { data, live: true };
+    }catch(err){
+      return { data: DEMO_DATA, live: false };
+    }
+  }
+
+  async function loadDashboard(){
+    document.getElementById('status').textContent = 'flipping\u2026';
+    const { data, live } = await fetchDashboard();
+    lastData = data;
+
+    const motto = data.mottos && data.mottos.length
+      ? data.mottos[Math.floor(Math.random() * data.mottos.length)].text
+      : 'No mottos yet.';
+    renderFlipRow(document.getElementById('mottoTiles'), motto);
+
+    renderFlipRow(document.getElementById('moodTiles'), `${data.mood.emoji} ${data.mood.label}`);
+    document.getElementById('moodTag').textContent = data.mood.note || '';
+
+    const gpaText = `${data.gpa.value.toFixed(2)} / ${data.gpa.scale.toFixed(1)}`;
+    renderFlipRow(document.getElementById('gpaTiles'), gpaText);
+    document.getElementById('gpaTag').textContent = 'CURRENT';
+
+    const crText = data.clashRoyale.trophies != null ? String(data.clashRoyale.trophies) : '----';
+    renderFlipRow(document.getElementById('crTiles'), crText);
+    document.getElementById('crTag').textContent = data.clashRoyale.lastUpdated
+      ? new Date(data.clashRoyale.lastUpdated).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+      : 'NOT SET';
+
+    renderSchedule(data.schedule);
+
+    document.getElementById('status').innerHTML = live
+      ? '<span class="live">&#9679;</span> live from your dashboard API'
+      : 'offline demo data (API not reachable)';
+  }
+
+  // ---- Admin overlay ----
+  const overlay = document.getElementById('overlay');
+  const loginView = document.getElementById('loginView');
+  const editView = document.getElementById('editView');
+
+  document.getElementById('adminBtn').addEventListener('click', () => {
+    overlay.classList.remove('hidden');
+    if (adminKey){ openEditView(); }
+    else { loginView.style.display = 'block'; editView.style.display = 'none'; }
+  });
+  document.getElementById('closeOverlay').addEventListener('click', () => overlay.classList.add('hidden'));
+
+  document.getElementById('loginBtn').addEventListener('click', async () => {
+    const key = document.getElementById('adminKeyInput').value;
+    const note = document.getElementById('loginNote');
+    note.textContent = 'Checking\u2026';
+    try{
+      const res = await fetch(`${API_URL}/api/admin/verify`, {
+        method: 'POST',
+        headers: { 'x-admin-key': key }
+      });
+      if(!res.ok) throw new Error('bad key');
+      adminKey = key;
+      note.textContent = '';
+      openEditView();
+    }catch(err){
+      note.textContent = 'Incorrect key, or API unreachable.';
+    }
+  });
+
+  function openEditView(){
+    loginView.style.display = 'none';
+    editView.style.display = 'block';
+    if (!lastData) return;
+    document.getElementById('moodEmoji').value = lastData.mood.emoji || '';
+    document.getElementById('moodLabel').value = lastData.mood.label || '';
+    document.getElementById('moodNote').value = lastData.mood.note || '';
+    document.getElementById('gpaValue').value = lastData.gpa.value;
+    document.getElementById('gpaScale').value = lastData.gpa.scale;
+    document.getElementById('crTag').value = lastData.clashRoyale.playerTag || '';
+    renderScheduleEdit(lastData.schedule || []);
+    renderMottoEdit(lastData.mottos || []);
+  }
+
+  async function adminFetch(pathName, method, body){
+    const res = await fetch(`${API_URL}${pathName}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if(!res.ok) throw new Error(`request failed (${res.status})`);
+    return res.json();
+  }
+
+  function flashNote(msg){
+    const note = document.getElementById('editNote');
+    note.textContent = msg;
+    setTimeout(() => { note.textContent = ''; }, 2500);
+  }
+
+  document.getElementById('saveMood').addEventListener('click', async () => {
+    try{
+      await adminFetch('/api/mood', 'PUT', {
+        emoji: document.getElementById('moodEmoji').value,
+        label: document.getElementById('moodLabel').value,
+        note: document.getElementById('moodNote').value
+      });
+      flashNote('Mood saved.');
+      loadDashboard();
+    }catch(e){ flashNote('Save failed: ' + e.message); }
+  });
+
+  document.getElementById('saveGpa').addEventListener('click', async () => {
+    try{
+      await adminFetch('/api/gpa', 'PUT', {
+        value: parseFloat(document.getElementById('gpaValue').value),
+        scale: parseFloat(document.getElementById('gpaScale').value)
+      });
+      flashNote('GPA saved.');
+      loadDashboard();
+    }catch(e){ flashNote('Save failed: ' + e.message); }
+  });
+
+  document.getElementById('saveCr').addEventListener('click', async () => {
+    try{
+      await adminFetch('/api/clashroyale', 'PUT', { playerTag: document.getElementById('crTag').value });
+      flashNote('Clash Royale tag saved.');
+      loadDashboard();
+    }catch(e){ flashNote('Save failed: ' + e.message); }
+  });
+
+  function renderScheduleEdit(schedule){
+    const el = document.getElementById('scheduleEdit');
+    el.innerHTML = '';
+    schedule.forEach(item => addScheduleEditRow(item.time, item.title));
+  }
+  function addScheduleEditRow(time = '', title = ''){
+    const el = document.getElementById('scheduleEdit');
+    const row = document.createElement('div');
+    row.className = 'schedule-edit-row';
+    row.innerHTML = `
+      <input type="time" value="${time}">
+      <input type="text" value="${title}" placeholder="Event title">
+      <button class="small remove-row">&times;</button>
+    `;
+    row.querySelector('.remove-row').addEventListener('click', () => row.remove());
+    el.appendChild(row);
+  }
+  document.getElementById('addScheduleRow').addEventListener('click', () => addScheduleEditRow());
+
+  document.getElementById('saveSchedule').addEventListener('click', async () => {
+    const rows = [...document.querySelectorAll('.schedule-edit-row')];
+    const schedule = rows.map(row => {
+      const inputs = row.querySelectorAll('input');
+      return { time: inputs[0].value, title: inputs[1].value };
+    }).filter(item => item.time && item.title);
+    try{
+      await adminFetch('/api/schedule', 'PUT', { schedule });
+      flashNote('Schedule saved.');
+      loadDashboard();
+    }catch(e){ flashNote('Save failed: ' + e.message); }
+  });
+
+  function renderMottoEdit(mottos){
+    const el = document.getElementById('mottoEdit');
+    el.innerHTML = '';
+    mottos.forEach(m => {
+      const row = document.createElement('div');
+      row.className = 'motto-item';
+      row.innerHTML = `<span>${m.text}</span><button class="small del-motto">Delete</button>`;
+      row.querySelector('.del-motto').addEventListener('click', async () => {
+        try{
+          await adminFetch(`/api/mottos/${m.id}`, 'DELETE');
+          flashNote('Motto deleted.');
+          await loadDashboard();
+          renderMottoEdit(lastData.mottos);
+        }catch(e){ flashNote('Delete failed: ' + e.message); }
+      });
+      el.appendChild(row);
+    });
+  }
+
+  document.getElementById('addMotto').addEventListener('click', async () => {
+    const input = document.getElementById('newMottoText');
+    if (!input.value.trim()) return;
+    try{
+      await adminFetch('/api/mottos', 'POST', { text: input.value.trim() });
+      input.value = '';
+      flashNote('Motto added.');
+      await loadDashboard();
+      renderMottoEdit(lastData.mottos);
+    }catch(e){ flashNote('Add failed: ' + e.message); }
+  });
+
+  window.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+
+</body>
+</html>
